@@ -9,13 +9,11 @@ func NewCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "kw",
 		Short:   "Keyweaver CLI",
-		Version: version.Version,
+		Version: version.String(),
 		CompletionOptions: cobra.CompletionOptions{
 			HiddenDefaultCmd: true,
 		},
 	}
-
-	cmd.SetVersionTemplate("{{.Version}}\n")
 
 	return cmd
 }

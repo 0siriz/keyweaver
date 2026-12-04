@@ -4,24 +4,48 @@ version: "3"
 vars:
   BINDIR: bin
   MODULE: github.com/0siriz/keyweaver
-  DEVSUFFIX: +dev
   COMMIT:
     sh: git rev-parse --short HEAD 2>/dev/null || echo "unknown"
-  DIRTY:
-    sh: test -z "$(git status --porcelain --untracked-files=no)" || echo "-dirty"
-  VERSION:
-    sh: git describe --dirty --match 'v[0-9]*' 2>/dev/null || echo "{{.COMMIT}}{{.DIRTY}}"
+  TAG:
+    sh: git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || echo "v0.0.0"
+  COMMIT_COUNT:
+    sh: |
+      tag=$(git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null) || tag=""
+      if [ -n "$tag" ]; then
+        git rev-list --count "$tag"..HEAD 2>/dev/null || echo 0
+      else
+        git rev-list --count HEAD 2>/dev/null || echo 0
+      fi
   LDFLAGS: >-
-    -X {{.MODULE}}/internal/version.Version={{.VERSION}}{{.DEVSUFFIX}}
+    -X {{.MODULE}}/internal/version.Version={{.TAG}}
+    -X {{.MODULE}}/internal/version.Commit={{.COMMIT}}
+    -X {{.MODULE}}/internal/version.CommitCount={{.COMMIT_COUNT}}
+    -X {{.MODULE}}/internal/version.Devel=true
+  RELEASE_LDFLAGS: >-
+    -X {{.MODULE}}/internal/version.Version={{.TAG}}
+    -X {{.MODULE}}/internal/version.Commit={{.COMMIT}}
+    -X {{.MODULE}}/internal/version.CommitCount={{.COMMIT_COUNT}}
+    -X {{.MODULE}}/internal/version.Devel=false
 
 tasks:
   default:
     deps: [build]
 
   build:
-    desc: Build all binaries
+    desc: Build all binaries (development)
     cmds:
-      - CGO_ENABLED=false go build -buildmode=pie -trimpath -ldflags "{{.LDFLAGS}}" -o "{{.BINDIR}}/kw" ./cmd/kw
+      - CGO_ENABLED=0 go build -buildmode=pie -trimpath -ldflags "{{.LDFLAGS}}" -o "{{.BINDIR}}/kw" ./cmd/kw
+    sources:
+      - "**/*.go"
+      - go.mod
+      - go.sum
+    generates:
+      - "{{.BINDIR}}/*"
+
+  release:
+    desc: Build all binaries (release)
+    cmds:
+      - CGO_ENABLED=0 go build -buildmode=pie -trimpath -ldflags "{{.RELEASE_LDFLAGS}}" -o "{{.BINDIR}}/kw" ./cmd/kw
     sources:
       - "**/*.go"
       - go.mod
